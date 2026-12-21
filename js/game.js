@@ -1,10 +1,10 @@
 window.__jsUp = true
-import { createBout, step as coreStep, act, DT, R, KIMARITE } from './core.js?v=2'
-import { makeAI, DIFF } from './cpu.js?v=2'
-import { makePad } from './pad.js?v=2'
-import { Rig, separate } from './rig.js?v=2'
-import { makeView } from './view.js?v=2'
-import { t, lang, setLang, apply as applyLang, onLang } from './i18n.js?v=2'
+import { createBout, step as coreStep, act, DT, R, KIMARITE } from './core.js?v=3'
+import { makeAI, DIFF } from './cpu.js?v=3'
+import { makePad } from './pad.js?v=3'
+import { Rig, separate } from './rig.js?v=3'
+import { makeView } from './view.js?v=3'
+import { t, lang, setLang, apply as applyLang, onLang } from './i18n.js?v=3'
 
 const $ = id => document.getElementById(id)
 const Snd = window.Snd

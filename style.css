@@ -136,3 +136,4 @@ button,canvas{touch-action:manipulation}
 #pad button.off{opacity:.34;box-shadow:inset 0 0 0 1.5px rgba(29,22,17,.3)}
 #pad button.on{background:var(--shu);color:var(--hanshi);box-shadow:inset 0 0 0 1.5px rgba(255,240,220,.3),0 3px 0 var(--shuD),0 4px 8px rgba(0,0,0,.4)}
 .hp .u{stroke:var(--sumi);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#battle:has(#result:not([hidden])) #pad{display:none}

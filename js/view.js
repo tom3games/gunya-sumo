@@ -1,7 +1,7 @@
 // 3D の見た目: 国技館っぽい暗い館内・照らされた土俵・ぐにゃぐにゃの力士2人
 import * as THREE from 'three'
-import { R } from './core.js?v=2'
-import { P, DOHYO_HALF, DROP } from './rig.js?v=2'
+import { R } from './core.js?v=3'
+import { P, DOHYO_HALF, DROP } from './rig.js?v=3'
 
 const V3 = THREE.Vector3
 export function makeView(canvas) {

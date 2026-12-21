@@ -1,6 +1,6 @@
 // CPU の力士と、検査用の bot。どれも act() だけで動かす（人の指と同じ口）
-import { act, R, C, rng, ed } from './core.js?v=2'
-import { makePad } from './pad.js?v=2'
+import { act, R, C, rng, ed } from './core.js?v=3'
+import { makePad } from './pad.js?v=3'
 
 export const DIFF = {
   easy: { power: 0.8, react: 0.62, think: 0.55, hold: 0.25, slap: 0.15, tech: 0.18, henka: 0, cling: 0.3, edgeSense: 0.3, read: 0.12 },
