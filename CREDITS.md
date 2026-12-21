@@ -1,0 +1,23 @@
+- snd/slap1.mp3: Thwack Sounds / AntumDeluge / CC0
+- snd/slap2.mp3: Thwack Sounds / AntumDeluge / CC0
+- snd/slap3.mp3: Thwack Sounds / AntumDeluge / CC0
+- snd/grunt1.mp3: Little Grunts / crueltyinc / CC0
+- snd/grunt2.mp3: Little Grunts / crueltyinc / CC0
+- snd/grunt3.mp3: Little Grunts / crueltyinc / CC0
+- snd/swish1.mp3: Swishes Sound Pack / artisticdude / CC0
+- snd/swish2.mp3: Swishes Sound Pack / artisticdude / CC0
+- snd/ooh.mp3: File:WWS FootballAustriavs.Sweden.ogg（切り出し） / Work With Sounds / Torsten Nilsson / CC BY 4.0
+- snd/bump1.mp3: Thwack Sounds / AntumDeluge / CC0
+- snd/bump2.mp3: Thwack Sounds / AntumDeluge / CC0
+- snd/fall1.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/fall2.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/win.mp3: 85 Short music jingles / Kenney / CC0
+- snd/lose.mp3: 85 Short music jingles / Kenney / CC0
+- snd/bgm_taiko.mp3: Sumo-Ichibandaiko.ogg（大相撲の一番太鼓・2022年 秋巡業 千葉場所の実演）/ RuinDig (Yuki Uchida) / CC0 / https://commons.wikimedia.org/wiki/File:Sumo-Ichibandaiko.ogg（20秒を切り出しループ）
+- snd/hane.mp3: Sumo-Hanedaiko.ogg（大相撲の跳ね太鼓）/ RuinDig (Yuki Uchida) / CC0 / https://commons.wikimedia.org/wiki/File:Sumo-Hanedaiko.ogg（6.5秒を切り出し）
+- snd/taku.mp3: Claves.ogg（拍子木の代わりのクラベス1打）/ Wikipedia-ce / Public domain / https://commons.wikimedia.org/wiki/File:Claves.ogg
+- snd/cheer.mp3: Applause in a large hall or church / eXpl0it3r (OpenGameArt) / CC0（頭の5.5秒）
+- snd/v_hakkeyoi.mp3・snd/v_nokotta.mp3: VOICEVOX:青山龍星（行司の掛け声。art/make-voice.mjs で高さを手で付けた）。遊び方の画面の下に表記
+- snd/k_*.mp3（決まり手の読み上げ14本）: VOICEVOX:青山龍星（art/make-voice.mjs）。遊び方の画面の下に表記
+- vendor/three.*.min.js: three.js r185 / MIT
+- 体の骨の長さの比: laser-limbo/js/body.js（自作）を元にした
