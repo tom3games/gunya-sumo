@@ -1,3 +1,4 @@
+import { R } from './core.js?v=2'
 // ぐにゃぐにゃの体（見た目だけ）。点と棒の体（Verlet）を、取組の計算（core.js）が決めた位置・姿勢へ筋肉のばねで引く。
 // 筋肉が弱いほどぐにゃっとする。吊られた・ぶら下がった・倒れた時は筋肉を抜いて重さで垂れさせる
 // 骨格の長さの比はレーザー回避（laser-limbo/js/body.js）の人体を元に、力士の体に太らせた
@@ -101,7 +102,7 @@ export class Rig {
       k[13] = k[16] = 0.02
       for (const i of TORSO) k[i] = 0.2
     }
-    if (w.mode === 'fall') { for (let i = 0; i < NP; i++) k[i] = 0.004; k[4] = 0.002 }
+    if (w.mode === 'fall') { const off = groundAt(w.x, w.z) < 0 ? 0 : 1; for (let i = 0; i < NP; i++) k[i] = 0.004 * off; k[4] = 0.002 * off }  // 台の外は筋肉ゼロ＝そのまま落ちる
   }
   reach(h, ob, j, dx, dy, kk) { const t = this.t; t[h * 3] = ob[j * 3] + dx; t[h * 3 + 1] = ob[j * 3 + 1] + dy; t[h * 3 + 2] = ob[j * 3 + 2]; this.k[h] = kk }
   // 倒れ始めに勢いを足す（投げは高く・遠く）
@@ -135,7 +136,7 @@ export class Rig {
   }
 }
 // 土俵の上は高さ0、土俵の外（台の下）は一段低い
-export const DOHYO_HALF = 3.4, DROP = 0.55
+export const DOHYO_HALF = R, DROP = 0.6
 export function groundAt(x, z) { return Math.max(Math.abs(x), Math.abs(z)) < DOHYO_HALF ? 0 : -DROP }
 // 2人の体が重ならない
 const BODY = [0, 1, 2, 4]

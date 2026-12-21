@@ -1,7 +1,8 @@
 // 取組の計算（勝ち負けを決めるのはここだけ）。描画・音・入力は持たない。node でもそのまま動く（bot の分布を測る sim.mjs が使う）
 // 座標: 土俵の真ん中が原点、地面は x-z。長さは m、時間は秒
 export const DT = 1 / 60
-export const R = 2.3              // 俵の内側の半径
+export const R = 2.3              // 四角い台の半分の長さ（台の縁。ここから足が出る）
+export const OFF = 0.35          // 体の中心が縁からこれだけ出たら、体が完全に台の外＝落ちる
 export const C = {
   contact: 0.86,   // 腹どうしが当たる距離
   holdReach: 1.02, // 抱きつける距離
@@ -27,6 +28,9 @@ export const KIMARITE = ['oshidashi', 'yorikiri', 'tsukidashi', 'tsuridashi', 't
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 const len = (x, z) => Math.hypot(x, z)
+// 台は四角。縁までの「遠さ」は縦横の大きい方（縁の上で 2.3）
+export const ed = w => Math.max(Math.abs(w.x), Math.abs(w.z))
+function clampEdge(w, lim) { const e = ed(w); if (e > lim) { const k = lim / e; w.x *= k; w.z *= k } }
 
 function wrestler(i, x, power) {
   return {
@@ -161,7 +165,7 @@ function tech(S, w, o, d) {
   }
   if (d === 'down') {
     w.stats.utchari++
-    const edge = len(w.x, w.z) > R - 0.62
+    const edge = ed(w) > R - 0.62
     if (!edge) { rotatePair(S, w, o, 0.5 * (r < 0.5 ? 1 : -1)); o.bal -= 0.12; w.bal -= 0.14; w.techAnim = { k: 'utchari', t: 0 }; ev(S, 'utchari', { i: w.i, ok: false, edge: false }); return true }
     return utchari(S, w, o)
   }
@@ -183,7 +187,7 @@ function utchari(S, w, o) {
     const d = len(ax, az) || 1, ux = ax / d, uz = az / d
     w.mode = 'stand'; w.hangOn = -1; w.holding = false; w.gripCD = 0.6
     w.x = bx - ux * 0.1; w.z = bz - uz * 0.1
-    if (len(w.x, w.z) > R - 0.12) { const k = (R - 0.12) / len(w.x, w.z); w.x *= k; w.z *= k }
+    clampEdge(w, R - 0.12)
     w.bal = Math.max(w.bal, 0.35)
     o.x = ax + ux * 0.25; o.z = az + uz * 0.25
     startFall(S, o, ux, uz, 2.6, { by: w.i, kind: 'utchari' })
@@ -197,7 +201,7 @@ function utchari(S, w, o) {
 // ぶら下がった方が上に払う＝体を戻そうとする（相手が引いていれば戻れる）
 function climb(S, w, o) {
   const r = S.rnd()
-  if (w.grip > 0.3 && r < 0.25 + (1 - o.bal) * 0.5) { w.mode = 'stand'; w.hangOn = -1; const d = len(w.x, w.z); const k = (R - 0.1) / d; w.x *= k; w.z *= k; w.bal = 0.4; ev(S, 'climb', { i: w.i, ok: true }) }
+  if (w.grip > 0.3 && r < 0.25 + (1 - o.bal) * 0.5) { w.mode = 'stand'; w.hangOn = -1; clampEdge(w, R - 0.1); w.bal = 0.4; ev(S, 'climb', { i: w.i, ok: true }) }
   else { w.grip -= 0.12; ev(S, 'climb', { i: w.i, ok: false }) }
   return true
 }
@@ -206,7 +210,7 @@ function rotatePair(S, a, b, ang) {
   const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, c = Math.cos(ang), s = Math.sin(ang)
   for (const w of [a, b]) { const dx = w.x - mx, dz = w.z - mz; w.x = mx + dx * c - dz * s; w.z = mz + dx * s + dz * c }
   // 回した後に外へ出た方は俵の内側へ戻す（足は残っている）
-  for (const w of [a, b]) { const d = len(w.x, w.z); if (d > R - 0.05) { const k = (R - 0.05) / d; w.x *= k; w.z *= k } }
+  for (const w of [a, b]) clampEdge(w, R - 0.05)
 }
 
 function endLift(S, w, slam) {
@@ -214,8 +218,10 @@ function endLift(S, w, slam) {
   w.lift = null; w.gripCD = 0.4
   if (o.mode !== 'lifted') return
   o.mode = 'stand'; o.liftedBy = -1
-  const out = len(o.x, o.z) > R + 0.02
-  if (out) { o.lastHit = { by: w.i, kind: 'tsuri', t: S.t, dx: 0, dz: 0 }; touch(S, o, true); return }
+  if (ed(o) > R + 0.02) { // 台の外で放された: そのまま落ちる
+    const h = { by: w.i, kind: 'tsuri', t: S.t, dx: 0, dz: 0 }; o.lastHit = h
+    const d = len(o.x, o.z) || 1; startFall(S, o, o.x / d, o.z / d, 0.9, h); return
+  }
   if (slam) {
     const ok = S.rnd() < 0.25 + (1 - o.bal) * 0.9 - (o.holding ? 0.15 : 0)
     if (ok) { const [nx, nz] = nTo(w, o); startFall(S, o, nx, nz, 1.2, { by: w.i, kind: 'tsuriotoshi' }); ev(S, 'slam', { i: w.i, ok: true }); return }
@@ -284,7 +290,7 @@ export function step(S) {
   if (S.phase === 'fight') { holdLogic(S, A, B); holdLogic(S, B, A) }
   move(S, dt)
   for (const w of S.w) {
-    if (w.mode === 'fall') { w.fall.t += dt; const k = Math.max(0, 1 - w.fall.t * 2.2); w.x += w.fall.dx * w.fall.sp * k * dt; w.z += w.fall.dz * w.fall.sp * k * dt; if (w.fall.t >= C.fallT) touch(S, w, len(w.x, w.z) > R) }
+    if (w.mode === 'fall') { w.fall.t += dt; const k = Math.max(0, 1 - w.fall.t * 2.2); w.x += w.fall.dx * w.fall.sp * k * dt; w.z += w.fall.dz * w.fall.sp * k * dt; if (w.fall.t >= C.fallT) touch(S, w, ed(w) > R) }
   }
   if (S.phase === 'fight' || S.phase === 'over') ringOut(S)
   faceEach(S, 0.18)
@@ -405,7 +411,7 @@ function move(S, dt) {
     const cx = ux - uz * st * 0.8, cz = uz + ux * st * 0.8, cd = len(cx, cz)
     w.vx = cx / cd * C.carry * w.power; w.vz = cz / cd * C.carry * w.power
     // 吊った方の足は俵で止まる（運び出すのは相手の体だけ）
-    if (len(w.x + w.vx * dt * 6, w.z + w.vz * dt * 6) > R - 0.12) { w.vx = 0; w.vz = 0 }
+    if (Math.max(Math.abs(w.x + w.vx * dt * 6), Math.abs(w.z + w.vz * dt * 6)) > R - 0.12) { w.vx = 0; w.vz = 0 }
   }
   for (const w of [A, B]) if (w.mode === 'stand') { w.x += w.vx * dt; w.z += w.vz * dt; w.vx *= 1 - 2 * dt; w.vz *= 1 - 2 * dt }
   // 吊られている方は吊った方の胸の前
@@ -422,7 +428,7 @@ function move(S, dt) {
     o.x += ux * pull * dt; o.z += uz * pull * dt
     w.x = o.x + ux * C.hangD; w.z = o.z + uz * C.hangD
     // 相手が真ん中へ戻ると足が土俵の中に戻る
-    if (len(w.x, w.z) < R - 0.08) { w.mode = 'stand'; w.hangOn = -1; w.bal = Math.max(w.bal, 0.4); ev(S, 'unhang', { i: w.i }) }
+    if (ed(w) < R - 0.08) { w.mode = 'stand'; w.hangOn = -1; w.bal = Math.max(w.bal, 0.4); ev(S, 'unhang', { i: w.i }) }
   }
   // 体が重ならない
   ;[nx, nz, d] = nTo(A, B)
@@ -440,21 +446,25 @@ function move(S, dt) {
 function ringOut(S) {
   for (const w of S.w) {
     if (w.mode !== 'stand' || w.touchT >= 0) continue
-    const r = len(w.x, w.z)
+    const r = ed(w)
+    // 片足が出ただけ（縁の外へ少し）では負けない。体の中心が OFF 出たら完全に台の外＝落ちる
     if (r <= R + 0.02) continue
     const o = other(S, w)
     // 相手がもう崩れて落ちている（死に体）なら、後から出ても負けにしない
     if (o.mode === 'fall' && o.fall.t > 0.05) continue
-    // 抱きついていれば、俵から足が浮いても相手にしがみついて残る（握力が切れるまで）
-    if (w.holding && w.grip > 0.05 && o.mode === 'stand' && len(o.x, o.z) < R - 0.02 && S.phase === 'fight') {
+    // 抱きついていれば、縁から足が浮いても相手にしがみついて残る（握力が切れるまで）
+    if (w.holding && w.grip > 0.05 && o.mode === 'stand' && ed(o) < R - 0.02 && S.phase === 'fight') {
       w.mode = 'hang'; w.hangOn = o.i; w.holding = false; w.burst = null; w.stats.hang++
       ev(S, 'hang', { i: w.i })
       continue
     }
-    touch(S, w, true)
+    if (r <= R + OFF) continue
+    const h = w.lastHit && S.t - w.lastHit.t < 0.9 ? w.lastHit : { by: o.i, kind: '', t: S.t, dx: 0, dz: 0 }
+    const d = len(w.x, w.z) || 1
+    startFall(S, w, w.x / d, w.z / d, 1.0, h)
   }
-  // ぶら下がりの相手が外に出たら、ぶら下がっていた方も一緒に落ちる（同体になりやすい）
-  for (const w of S.w) if (w.mode === 'hang' && other(S, w).touchT >= 0) { w.mode = 'fall'; w.fall = { t: C.fallT - 0.1, dx: 0, dz: 0, sp: 0, hit: null } }
+  // ぶら下がりの相手が落ちたら、ぶら下がっていた方も一緒に落ちる（同体になりやすい）
+  for (const w of S.w) if (w.mode === 'hang' && (other(S, w).touchT >= 0 || other(S, w).mode === 'fall')) { w.mode = 'fall'; w.fall = { t: C.fallT - 0.1, dx: 0, dz: 0, sp: 0, hit: null } }
 }
 
 // 見た目用: 体勢の崩れ（0〜1）と傾く向き

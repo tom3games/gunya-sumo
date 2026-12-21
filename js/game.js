@@ -1,9 +1,10 @@
 window.__jsUp = true
-import { createBout, step as coreStep, act, DT, R, KIMARITE } from './core.js?v=1'
-import { makeAI, DIFF } from './cpu.js?v=1'
-import { Rig, separate } from './rig.js?v=1'
-import { makeView } from './view.js?v=1'
-import { t, lang, setLang, apply as applyLang, onLang } from './i18n.js?v=1'
+import { createBout, step as coreStep, act, DT, R, KIMARITE } from './core.js?v=2'
+import { makeAI, DIFF } from './cpu.js?v=2'
+import { makePad } from './pad.js?v=2'
+import { Rig, separate } from './rig.js?v=2'
+import { makeView } from './view.js?v=2'
+import { t, lang, setLang, apply as applyLang, onLang } from './i18n.js?v=2'
 
 const $ = id => document.getElementById(id)
 const Snd = window.Snd
@@ -33,6 +34,7 @@ function newBout(o) {
   const S = createBout({ seed: o.seed, p0: o.demo ? 1 : 1, p1: DIFF[o.diff].power, readyT: o.demo ? 1.2 : 2.3 })
   live = { S, demo: !!o.demo, diff: o.diff, ai: [o.demo ? makeAI(DIFF.normal, (o.seed || 1) * 3 + 1) : null, makeAI(DIFF[o.diff], (o.seed || Math.random() * 1e6) * 7 + 3)], seen: 0, endAt: -1 }
   rigs[0].place(S.w[0]); rigs[1].place(S.w[1])
+  pad.reset()
   view.camera(S, 0, true)
   endShown = false
   return live
@@ -63,7 +65,7 @@ $('btnSnd').onclick = () => { Snd.init(); Snd.setMute(!Snd.muted); store.set('mu
 
 // 遊び方（ページ送り）
 let howFrom = 'title', howP = 0
-const HOWN = 3
+const HOWN = 4
 function howPage(i) {
   howP = i
   for (const ol of document.querySelectorAll('.hp')) { const on = +ol.dataset.p === i; ol.hidden = !on; if (on) { ol.classList.remove('in'); void ol.offsetWidth; ol.classList.add('in') } }
@@ -127,9 +129,11 @@ function showResult(r) {
 // ---------------------------------------------------------------- 指1本の操作
 // 払う＝押す（向きつき）／短いタップ＝張り手／長押し＝抱きつく（離すと放す）／抱いたまま払う＝技
 const HOLD_MS = 210, SWIPE_PX = 26, TECH_PX = 38
+const pad = makePad(0)
+function syncHold() { if (live && !live.demo) pad.sync(live.S) }
 const input = {
   id: null, x0: 0, y0: 0, t0: 0, mode: '', ax: 0, ay: 0, at: 0, timer: 0,
-  end() { if (this.mode === 'hold' && live && !live.demo) act(live.S, 0, { k: 'hold', on: false }); clearTimeout(this.timer); this.id = null; this.mode = '' },
+  end() { if (this.mode === 'hold') { pad.finger = false; syncHold() } clearTimeout(this.timer); this.id = null; this.mode = '' },
 }
 function dirOf(dx, dy) {
   if (Math.abs(dx) > Math.abs(dy) * 1.05) {
@@ -146,7 +150,7 @@ stage.addEventListener('pointerdown', e => {
   input.id = e.pointerId; input.x0 = input.ax = e.clientX; input.y0 = input.ay = e.clientY; input.t0 = input.at = performance.now(); input.mode = 'pending'
   try { stage.setPointerCapture(e.pointerId) } catch (er) {}
   if (firstHint) { firstHint = false; store.set('hinted', true); $('finger').hidden = true }
-  input.timer = setTimeout(() => { if (input.mode === 'pending') { input.mode = 'hold'; input.ax = input.lx; input.ay = input.ly; input.hist = [{ t: performance.now(), x: input.lx, y: input.ly }]; act(live.S, 0, { k: 'hold', on: true }) } }, HOLD_MS)
+  input.timer = setTimeout(() => { if (input.mode === 'pending') { input.mode = 'hold'; input.ax = input.lx; input.ay = input.ly; input.hist = [{ t: performance.now(), x: input.lx, y: input.ly }]; pad.finger = true; syncHold() } }, HOLD_MS)
   input.lx = e.clientX; input.ly = e.clientY
 }, { passive: false })
 stage.addEventListener('pointermove', e => {
@@ -173,6 +177,14 @@ function up(e) {
   input.end()
 }
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up)
+
+// ---------------------------------------------------------------- 技のボタン（中身は pad.js）
+function press(k) {
+  if (!live || live.demo || cur !== 'battle' || !$('result').hidden) return
+  if (firstHint && live.S.phase === 'fight') { firstHint = false; store.set('hinted', true); $('finger').hidden = true }
+  pad.press(live.S, k)
+}
+for (const b of document.querySelectorAll('#pad button')) b.addEventListener('pointerdown', e => { e.preventDefault(); press(b.dataset.k) })
 
 // ---------------------------------------------------------------- 1コマ
 function handleEvents(S) {
@@ -203,6 +215,7 @@ function tick() {
   const S = live.S
   if (live.ai[0]) live.ai[0](S, 0)
   live.ai[1](S, 1)
+  if (!live.demo) pad.tick(S)
   coreStep(S)
   handleEvents(S)
   for (let i = 0; i < 2; i++) { const w = S.w[i], o = S.w[1 - i]; rigs[i].target(w, { x: o.x, z: o.z, yaw: o.yaw, rig: rigs[1 - i] }, DT) }
@@ -223,6 +236,8 @@ function tick() {
 function hud() {
   if (cur !== 'battle') return
   const S = live.S
+  const pd = $('pad'); pd.hidden = !$('result').hidden
+  if (!pd.hidden) { const st = pad.state(S); for (const b of pd.children) { const k = b.dataset.k; b.classList.toggle('off', !st[k]); b.classList.toggle('on', k === 'hold' && (pad.hold || S.w[0].holding)) } }
   for (const [i, cls] of [[0, 'me'], [1, 'cpu']]) {
     const w = S.w[i], el = document.querySelector('.plate.' + cls)
     const on = w.holding || w.mode === 'hang' || !!w.lift
@@ -250,7 +265,11 @@ function frame(now) {
       const fw = W * sc, fh = H * sc, cy = (a.bottom + b.top) / 2 + gap * 0.04
       view.cam.setViewOffset(fw, fh, fw / 2 - W / 2, fh / 2 - cy, W, H)
       view.cam.updateProjectionMatrix()
-    } else if (view.cam.view && view.cam.view.enabled) view.cam.clearViewOffset()
+    } else if (cur === 'battle' && !live.demo && !$('pad').hidden) {
+      // 下のボタンの分だけ、力士を上へ寄せる
+      const W = innerWidth, H = innerHeight, ph = $('pad').offsetHeight + 12
+      view.cam.setViewOffset(W, H, 0, ph * 0.55, W, H); view.cam.updateProjectionMatrix()
+    } else if (view.cam.view && view.cam.view.enabled) { view.cam.clearViewOffset(); view.cam.updateProjectionMatrix() }
   }
   view.render()
   hud()
@@ -265,7 +284,7 @@ show('title')
 requestAnimationFrame(t0 => { last = t0; frame(t0) })
 window.gs = {
   get S() { return live && live.S }, get live() { return live }, rigs, view, act, DIFF,
-  pause(v = true) { paused = v }, step(n = 1) { for (let i = 0; i < n; i++) tick() },
+  pad, pause(v = true) { paused = v }, step(n = 1) { for (let i = 0; i < n; i++) tick() },
   start(seed, d) { if (d) diff = d; howSeen = true; startBattle(seed) },
   screenOf(i, j = 2) { const p = rigs[i].p; return view.project(p[j * 3], p[j * 3 + 1], p[j * 3 + 2]) },
   showResult, cur: () => cur, book: () => [...book], setAI(f) { live.ai[1] = f },

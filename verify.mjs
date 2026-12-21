@@ -42,8 +42,8 @@ const fits = p => p.evaluate(() => { const W = innerWidth, H = innerHeight, bad 
 const overlap = (p, a, b) => p.evaluate(([a, b]) => { const A = document.querySelector(a).getBoundingClientRect(), B = document.querySelector(b).getBoundingClientRect(); return !(A.right <= B.left || B.right <= A.left || A.bottom <= B.top || B.bottom <= A.top) }, [a, b])
 
 // ---------------- 静的な検査
-await t('後読みの正規表現が無い', () => { const bad = ['index.html', ...['core', 'cpu', 'rig', 'view', 'game', 'i18n'].map(n => `js/${n}.js`)].filter(f => /\(\?<[=!]/.test(readFileSync(ROOT + '/' + f, 'utf8'))); expect(!bad.length, bad.join(',')); return true })
-await t('?v= が1種類', () => { const s = readFileSync(ROOT + '/index.html', 'utf8') + execFileSync('cat', ['js/game.js', 'js/view.js', 'js/cpu.js'], { cwd: ROOT }).toString(); const v = new Set([...s.matchAll(/(game|core|cpu|rig|view|i18n)\.js\?v=(\d+)/g)].map(m => m[2])); expect(v.size === 1, [...v].join(',')); return [...v][0] })
+await t('後読みの正規表現が無い', () => { const bad = ['index.html', ...['core', 'cpu', 'rig', 'view', 'game', 'i18n', 'pad'].map(n => `js/${n}.js`)].filter(f => /\(\?<[=!]/.test(readFileSync(ROOT + '/' + f, 'utf8'))); expect(!bad.length, bad.join(',')); return true })
+await t('?v= が1種類', () => { const s = readFileSync(ROOT + '/index.html', 'utf8') + execFileSync('cat', ['js/game.js', 'js/view.js', 'js/cpu.js', 'js/pad.js', 'js/rig.js'], { cwd: ROOT }).toString(); const v = new Set([...s.matchAll(/(game|core|cpu|rig|view|i18n|pad)\.js\?v=(\d+)/g)].map(m => m[2])); expect(v.size === 1, [...v].join(',')); return [...v][0] })
 await t('音のファイルが全部ある', () => { const s = readFileSync(ROOT + '/js/game.js', 'utf8'); const fs = [...s.matchAll(/'(snd\/[^']+\.mp3)'/g)].map(m => m[1]); const miss = fs.filter(f => { try { readFileSync(ROOT + '/' + f); return false } catch (e) { return true } }); expect(!miss.length, miss.join(',')); return fs.length })
 await t('OGP と作者の行', () => { const h = readFileSync(ROOT + '/index.html', 'utf8'), g = readFileSync(ROOT + '/js/game.js', 'utf8'); expect(/og:image/.test(h) && /twitter:card/.test(h), 'ogp'); expect(/@ktomo_dev/.test(g), 'ktomo'); expect(/#WobblySumo/.test(readFileSync(ROOT + '/js/i18n.js', 'utf8')), 'tag'); return true })
 
@@ -53,7 +53,7 @@ for (const [W, H] of [[390, 844], [375, 553], [360, 640], [430, 932]]) {
   const p = await open(cr, { viewport: { width: W, height: H } })
   await t(`${W}x${H} タイトルが一画面`, async () => { await p.waitForTimeout(400); const f = await fits(p); expect(f.sw <= W && f.sh <= H && !f.bad.length, JSON.stringify(f)); expect(!(await overlap(p, '.tagline', '.banzuke')), 'タグラインと札が重なる'); return true })
   await p.screenshot({ path: `${ROOT}/shots/v-title-${W}x${H}.png` })
-  await t(`${W}x${H} 遊び方が一画面`, async () => { await p.tap('#btnStart'); await p.waitForTimeout(300); const f = await fits(p); expect(!f.bad.length, JSON.stringify(f)); for (let i = 0; i < 2; i++) await p.tap('#btnHowNext'); await p.waitForTimeout(300); const f2 = await fits(p); expect(!f2.bad.length, JSON.stringify(f2)); return true })
+  await t(`${W}x${H} 遊び方が一画面`, async () => { await p.tap('#btnStart'); await p.waitForTimeout(300); const f = await fits(p); expect(!f.bad.length, JSON.stringify(f)); for (let i = 0; i < 3; i++) await p.tap('#btnHowNext'); await p.waitForTimeout(300); const f2 = await fits(p); expect(!f2.bad.length, JSON.stringify(f2)); return true })
   await p.screenshot({ path: `${ROOT}/shots/v-how-${W}x${H}.png` })
   await t(`${W}x${H} 結果が一画面`, async () => { await p.tap('#btnHowNext'); await p.waitForFunction(() => window.gs.cur() === 'battle'); await p.evaluate(() => { window.gs.live.endAt = 0; window.gs.showResult({ winner: 0, kim: 'tsuriotoshi' }) }); await p.waitForTimeout(500); const f = await fits(p); expect(!f.bad.length, JSON.stringify(f)); return true })
   await p.screenshot({ path: `${ROOT}/shots/v-result-${W}x${H}.png` })
@@ -96,6 +96,58 @@ for (const [W, H] of [[390, 844], [375, 553], [360, 640], [430, 932]]) {
   await t('タッチ操作でエラー0', () => { expect(!p.errs.length, p.errs.join(' | ')); return true })
   await p.context().close()
 }
+// ---------------- 技のボタン（本物のタッチで押す）と、四角い台の負け方
+for (const [W, H] of [[375, 553], [390, 844]]) {
+  const p = await open(cr, { viewport: { width: W, height: H }, deviceScaleFactor: 1 }), f = await finger(p)
+  const S = expr => p.evaluate(expr)
+  const btn = k => `#pad [data-k=${k}]`
+  const tapBtn = async k => { const b = await p.locator(btn(k)).boundingBox(); await f.tap(b.x + b.width / 2, b.y + b.height / 2) }
+  async function fresh(setup = '') {
+    await S(`window.gs.start(3, 'normal'); window.gs.setAI(() => {})`)
+    await p.waitForFunction(() => window.gs.S.phase === 'fight', null, { timeout: 5000 })
+    if (setup) await S(setup)
+    await p.waitForTimeout(100)
+  }
+  const NEAR = 'window.gs.S.w[0].x=-0.45; window.gs.S.w[1].x=0.45;'
+  await fresh()
+  await t(`${W}x${H} ボタン6つが画面に収まり、タイトルや力士を隠さない`, async () => {
+    const r = await S(`(()=>{const pd=document.getElementById('pad').getBoundingClientRect(),bs=[...document.querySelectorAll('#pad button')].map(b=>b.getBoundingClientRect()),H=innerHeight,W=innerWidth
+      const hud=document.querySelector('.hud').getBoundingClientRect()
+      const hide=[0,1].map(i=>{const g=window.gs;let mx=0;for(const j of [0,2,4,13,16,7,10]){const q=g.screenOf(i,j);mx=Math.max(mx,q[1])}return mx})
+      return {n:bs.length,minW:Math.min(...bs.map(b=>b.width)),minH:Math.min(...bs.map(b=>b.height)),right:Math.max(...bs.map(b=>b.right)),left:Math.min(...bs.map(b=>b.left)),bottom:pd.bottom,top:pd.top,H,W,hudBottom:hud.bottom,lowest:hide}})()`)
+    expect(r.n === 6 && r.minW >= 44 && r.minH >= 44 && r.left >= 0 && r.right <= r.W && r.bottom <= r.H, JSON.stringify(r))
+    expect(Math.max(...r.lowest) < r.top - 4, '力士がボタンに隠れる ' + JSON.stringify(r)); return { minW: Math.round(r.minW), top: Math.round(r.top), lowest: r.lowest.map(Math.round) }
+  })
+  await p.screenshot({ path: `${ROOT}/shots/v-pad-${W}x${H}.png` })
+  await t('押せない技は薄い（遠い時は吊り・投げ・うっちゃり）', async () => { const c = await S(`[...document.querySelectorAll('#pad button')].map(b=>b.dataset.k+':'+(b.classList.contains('off')?'off':'on')).join(' ')`); expect(/tsuri:off nage:off utchari:off/.test(c) && /push:on slap:on hold:on/.test(c), c); return c })
+  await t('ボタン 押す', async () => { await tapBtn('push'); await p.waitForTimeout(100); const n = await evCount(p, 'push', 0, "e.d==='f'"); expect(n === 1, 'push ' + n); return n })
+  await fresh(NEAR)
+  await t('押せる技は濃い（近い時）', async () => { const c = await S(`[...document.querySelectorAll('#pad button')].map(b=>b.dataset.k+':'+(b.classList.contains('off')?'off':'on')).join(' ')`); expect(/tsuri:on nage:on/.test(c) && /utchari:off/.test(c), c); return c })
+  await t('ボタン 張り手', async () => { await tapBtn('slap'); await p.waitForTimeout(80); const n = await evCount(p, 'slap', 0); expect(n === 1, 'slap ' + n); return n })
+  await t('ボタン 抱く（押すと抱く・もう一度で放す）', async () => { await tapBtn('hold'); await p.waitForTimeout(250); const h = await S('window.gs.S.w[0].holding'), on = await S("document.querySelector('#pad [data-k=hold]').classList.contains('on')"); await tapBtn('hold'); await p.waitForTimeout(100); const h2 = await S('window.gs.S.w[0].holding'); expect(h && on && !h2, `hold ${h} on ${on} after ${h2}`); return true })
+  await fresh(NEAR + 'window.gs.S.w[1].bal=0.3; window.gs.S.rnd=()=>0.9')
+  await t('ボタン 吊り（1回押すだけで抱いて吊る→足が浮く）', async () => { await tapBtn('tsuri'); await p.waitForTimeout(500); const n = await evCount(p, 'tsuri', 0, 'e.ok'), m = await S('window.gs.S.w[1].mode'), foot = await S('Math.min(window.gs.rigs[1].p[13*3+1], window.gs.rigs[1].p[16*3+1])'); await p.screenshot({ path: `${ROOT}/shots/v-pad-tsuri-${W}x${H}.png` }); expect(n === 1 && m === 'lifted' && foot > 0.15, `ok ${n} mode ${m} foot ${foot}`); return { foot: +foot.toFixed(2) } })
+  await t('吊った後、台の外まで運ぶと自動で放して落とす（抱く押しっぱなしにならない）', async () => { await p.waitForFunction(() => !window.gs.S.w[0].lift || window.gs.S.phase !== 'fight', null, { timeout: 4000 }); await p.waitForTimeout(300); const h = await S('window.gs.pad.hold'); expect(!h, 'hold still on'); return true })
+  await fresh(NEAR + 'window.gs.S.w[1].bal=0.15; window.gs.S.rnd=()=>0.9')
+  await t('ボタン 投げ（1回押すだけで投げる）', async () => { await tapBtn('nage'); await p.waitForTimeout(400); const n = await evCount(p, 'nage', 0), ok = await evCount(p, 'nage', 0, 'e.ok'), h = await S('window.gs.pad.hold'); expect(n === 1 && ok === 1 && !h, `nage ${n} ok ${ok} hold ${h}`); return { n, ok } })
+  await fresh(`window.gs.S.w[0].x=-1.75; window.gs.S.w[1].x=-0.9; window.gs.S.w[1].power=1.6; window.gs.S.w[0].yaw=Math.PI/2; window.gs.setAI((S,i)=>{ if(S.phase==='fight'&&S.w[0].mode==='stand'&&S.w[1].mode==='stand'&&S.t-(S.w[1].lastPushAt??-9)>0.65) window.gs.act(S,1,{k:'push',d:'f'}) })`)
+  await t('台の縁で 抱く→ぶら下がり→ボタン うっちゃり', async () => { await tapBtn('hold'); await p.waitForFunction(() => window.gs.S.w[0].mode === 'hang' || window.gs.S.phase !== 'fight', null, { timeout: 9000 }); expect(await S('window.gs.S.w[0].mode') === 'hang', 'not hang'); const off = await S("document.querySelector('#pad [data-k=utchari]').classList.contains('off')"); expect(!off, 'utchari dim'); await tapBtn('utchari'); await p.waitForTimeout(250); const n = await evCount(p, 'utchari', 0); expect(n >= 1, 'utchari ' + n); return { n, ok: await evCount(p, 'utchari', 0, 'e.ok') } })
+  await t('ボタン操作でエラー0', () => { expect(!p.errs.length, p.errs.join(' | ')); return true })
+  await p.context().close()
+}
+{
+  const p = await open(cr, { deviceScaleFactor: 1 }), S = e => p.evaluate(e)
+  const start = async () => { await S(`window.gs.start(4, 'normal'); window.gs.setAI(() => {})`); await p.waitForFunction(() => window.gs.S.phase === 'fight') }
+  await t('片足が台から出ただけでは負けない', async () => { await start(); await S('window.gs.S.w[0].x=-2.45; window.gs.S.w[0].z=0; window.gs.S.w[1].x=0.6'); await p.waitForTimeout(1500); const r = await S('({ph:window.gs.S.phase,m:window.gs.S.w[0].mode,x:window.gs.S.w[0].x})'); expect(r.ph === 'fight' && r.m === 'stand', JSON.stringify(r)); return r })
+  await t('縁でぶら下がっているだけでは負けない（握力が続く間）', async () => { await start(); await S(`window.gs.S.w[0].x=-1.9; window.gs.S.w[1].x=-1.0; window.gs.S.w[0].yaw=Math.PI/2; window.gs.act(window.gs.S,0,{k:'hold',on:true})`); await p.waitForTimeout(300); await S(`window.gs.S.w[0].x=-2.45; window.gs.S.w[1].x=-1.55`); await p.waitForTimeout(500); const r = await S('({m:window.gs.S.w[0].mode,ph:window.gs.S.phase,grip:window.gs.S.w[0].grip})'); expect(r.m === 'hang' && r.ph === 'fight', JSON.stringify(r)); return r })
+  await t('体が台から完全に落ちたら負け', async () => { await start(); await S('window.gs.S.w[0].x=-2.8; window.gs.S.w[0].z=0; window.gs.S.w[1].x=0.6'); await p.waitForFunction(() => window.gs.S.phase === 'end', null, { timeout: 4000 }); const r = await S('window.gs.S.result'); expect(r.loser === 0 && r.out, JSON.stringify(r)); return r.kim })
+  await t('角（斜め）の外でも完全に出たら負け', async () => { await start(); await S('window.gs.S.w[0].x=-2.7; window.gs.S.w[0].z=2.7; window.gs.S.w[1].x=0.6'); await p.waitForFunction(() => window.gs.S.phase === 'end', null, { timeout: 4000 }); const r = await S('window.gs.S.result'); expect(r.loser === 0, JSON.stringify(r)); return r.kim })
+  await t('同時に落ちたら同体', async () => { await start(); await S('window.gs.S.w[0].x=-2.8; window.gs.S.w[1].x=2.8'); await p.waitForFunction(() => window.gs.S.phase === 'end', null, { timeout: 4000 }); const r = await S('window.gs.S.result'); expect(r.doutai, JSON.stringify(r)); return r.kim })
+  await t('円の描画が無い（俵・蛇の目）', async () => { const n = await S(`(()=>{let c=0;window.gs.view.scene.traverse(o=>{const g=o.geometry&&o.geometry.type;if(g==='RingGeometry'||g==='CapsuleGeometry'&&o.position.y===0.05)c++});return c})()`); expect(n === 0, 'circles ' + n); return n })
+  await t('台から落ちた体が下に落ちる（足が台より低い）', async () => { await start(); await S('(()=>{const g=window.gs;g.pause(true);g.S.w[0].x=-1.9;g.S.w[1].x=-1.0;g.S.w[1].power=1.6;for(let k=0;k<500&&g.S.phase!=="end";k++){if(k%40===0)g.act(g.S,1,{k:"push",d:"f"});g.step(1)}g.step(150)})()'); const y = await S('Math.min(...[0,1,2,13,16].map(j=>window.gs.rigs[0].p[j*3+1]))'); expect(y < -0.2, 'y ' + y); return +y.toFixed(2) })
+  await t('エラー0', () => { expect(!p.errs.length, p.errs.join(' | ')); return true })
+  await p.context().close()
+}
 // ---------------- 人の指で CPU と通しで1番（何もしない＝負ける）
 {
   const p = await open(cr)
@@ -107,7 +159,7 @@ await cr.close()
 const wk = await webkit.launch()
 {
   const p = await open(wk, {}, '?lang=en')
-  await t('webkit 起動・英語・はじめる→遊び方→取組', async () => { await p.tap('#btnStart'); for (let i = 0; i < 3; i++) await p.tap('#btnHowNext'); await p.waitForFunction(() => window.gs.cur() === 'battle'); await p.waitForFunction(() => window.gs.S.phase === 'fight', null, { timeout: 6000 }); await p.touchscreen.tap(195, 600); await p.waitForTimeout(200); return await p.evaluate(() => window.gs.S.events.filter(e => e.type === 'slap' && e.i === 0).length) })
+  await t('webkit 起動・英語・はじめる→遊び方→取組', async () => { await p.tap('#btnStart'); for (let i = 0; i < 4; i++) await p.tap('#btnHowNext'); await p.waitForFunction(() => window.gs.cur() === 'battle'); await p.waitForFunction(() => window.gs.S.phase === 'fight', null, { timeout: 6000 }); await p.touchscreen.tap(195, 600); await p.waitForTimeout(200); return await p.evaluate(() => window.gs.S.events.filter(e => e.type === 'slap' && e.i === 0).length) })
   await t('webkit 音を鳴らした後も無音', async () => { expect(await p.evaluate(() => window.__muteOk ? window.__muteOk() : true), 'mute'); return true })
   await t('webkit エラー0', () => { expect(!p.errs.length, p.errs.join(' | ')); return true })
   await p.context().close()

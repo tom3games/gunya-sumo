@@ -1,7 +1,7 @@
 // 3D の見た目: 国技館っぽい暗い館内・照らされた土俵・ぐにゃぐにゃの力士2人
 import * as THREE from 'three'
-import { R } from './core.js?v=1'
-import { P, DOHYO_HALF, DROP } from './rig.js?v=1'
+import { R } from './core.js?v=2'
+import { P, DOHYO_HALF, DROP } from './rig.js?v=2'
 
 const V3 = THREE.Vector3
 export function makeView(canvas) {
@@ -22,26 +22,17 @@ export function makeView(canvas) {
   scene.add(key)
   const rim = new THREE.DirectionalLight(0xffc48a, 0.6); rim.position.set(-4, 3, -5); scene.add(rim)
 
-  // ---- 土俵: 土を盛った台・俵・仕切り線・蛇の目の砂
+  // ---- 土俵: 土を盛った四角い台・縁の線・仕切り線
   const clayTex = noiseTex(256, [196, 150, 98], 16)
   const top = new THREE.Mesh(new THREE.BoxGeometry(DOHYO_HALF * 2, DROP, DOHYO_HALF * 2), [
     mat(0xa77a4b), mat(0xa77a4b), new THREE.MeshStandardMaterial({ map: clayTex, roughness: 0.95 }), mat(0x8e6440), mat(0xa77a4b), mat(0xa77a4b)])
   top.position.y = -DROP / 2; top.receiveShadow = true; scene.add(top)
   // 段（踏み俵の代わりの段差の線）
   const edge = new THREE.Mesh(new THREE.BoxGeometry(DOHYO_HALF * 2 + 0.02, 0.04, DOHYO_HALF * 2 + 0.02), mat(0xd9c08e)); edge.position.y = -0.03; scene.add(edge)
-  // 俵: 藁を巻いた丸い俵を輪に並べる。徳俵（4か所だけ外へずらす）
-  const tawaraM = new THREE.MeshStandardMaterial({ map: strawTex(), roughness: 0.9 })
-  const n = 20
-  for (let i = 0; i < n; i++) {
-    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 0.92) / n) * Math.PI * 2, rr = R + 0.11 + ((i % 5 === 2) ? 0.1 : 0)
-    const L = 2 * rr * Math.sin((a1 - a0) / 2)
-    const g = new THREE.CapsuleGeometry(0.085, L - 0.17, 4, 8); g.rotateZ(Math.PI / 2)
-    const m = new THREE.Mesh(g, tawaraM), am = (a0 + a1) / 2
-    m.position.set(Math.sin(am) * rr * Math.cos((a1 - a0) / 2), 0.05, Math.cos(am) * rr * Math.cos((a1 - a0) / 2)); m.rotation.y = am
-    m.castShadow = true; m.receiveShadow = true; scene.add(m)
+  // 縁の白い線（四角い台の縁。円は描かない）
+  for (const [x, z, w, d] of [[0, -1, 2 * R, 0.1], [0, 1, 2 * R, 0.1], [-1, 0, 0.1, 2 * R], [1, 0, 0.1, 2 * R]]) {
+    const l = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color: 0xe4d2a8 })); l.rotation.x = -Math.PI / 2; l.position.set(x * (R - 0.07), 0.005, z * (R - 0.07)); scene.add(l)
   }
-  // 蛇の目の砂（俵の外の細い輪）
-  const ja = new THREE.Mesh(new THREE.RingGeometry(R + 0.22, R + 0.55, 64), new THREE.MeshStandardMaterial({ color: 0xe4d2a8, roughness: 1 })); ja.rotation.x = -Math.PI / 2; ja.position.y = 0.004; scene.add(ja)
   // 仕切り線
   for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.9), new THREE.MeshBasicMaterial({ color: 0xf4efe4 })); l.rotation.x = -Math.PI / 2; l.position.set(s * 0.35, 0.006, 0); scene.add(l) }
   // 館の床・観客席（暗い升席に座る人）
