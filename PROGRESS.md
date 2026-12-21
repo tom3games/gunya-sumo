@@ -1,11 +1,18 @@
-# Wobbly Sumo（ぐにゃぐにゃ相撲）PROGRESS
+# Wobbly Sumo（ぐにゃぐにゃ相撲）進み
 
-- 開き方: `PORT=8893 node server.mjs` → http://localhost:8893/
-- 検査: `node verify.mjs`（chromium は CDP の本物のタッチで全操作・webkit は通し）／ bot の分布: `node sim.mjs 200`
-- 仕様の正本: ~/Desktop/claudecode/ideas/gunya-sumo.md
+## 2026-12-21 初版を公開
+- 公開: https://tom3games.com/play/gunya-sumo/ （game.js?v=1）・リポジトリ tom3games/gunya-sumo
+- 仕様の正本: ~/Desktop/claudecode/ideas/gunya-sumo.md（本人の言葉と私の案を分けた）
+- 検査: node verify.mjs 36/36（CDP の本物のタッチで 押す・よける・引く・張り手・抱きつき・吊り・投げ・しがみつき・うっちゃり・握力切れ・結果→もう一番・無音・webkit 英語通し）
+- 本番: live.mjs エラー0・本物のタッチで押して1番通し・広告 ad-check 出ていない 0/4
+- bot（node sim.mjs 150）: 何もしない・連打・押すだけはどの段も勝ち0%。考えて遊ぶ bot は やさしい96%・ふつう64%・つよい15%
+- 体は laser-limbo の body.js を使わず自作の Verlet（1人用 IK で吊り・ぶら下がりが解けないため）。骨の比率だけ借りた
 
-## 2026-12-21 初版
-- 構成: js/core.js（勝ち負けの計算・node でも動く）・js/cpu.js（CPU 3段と検査用 bot）・js/rig.js（点と棒のぐにゃぐにゃの体）・js/view.js（three r185 の国技館）・js/game.js（画面・指1本の操作・音）
-- laser-limbo の body.js は1人用の IK（足が床に着いている前提）で、2人がつかみ合う・吊られて足が浮く・ぶら下がるを解けないため、骨の比率と「目標の姿勢へ追う」考え方だけ借り、体は Verlet の点と棒で作った（ぐにゃぐにゃは筋肉のばねの弱さで出す）
-- 決まり手14（図鑑）: 押し出し・寄り切り・突き出し・吊り出し・吊り落とし・上手投げ・うっちゃり・はたき込み・突き倒し・押し倒し・寄り倒し・勇み足・腰砕け・同体
-- 行司役の読み上げ: art/make-voice.mjs（VOICEVOX 青山龍星）
+## 残り
+- 抱くだけの bot が「ふつう」に同体70%（60秒で時間切れの同体→取り直し）。人がやると退屈なはずなので、長く組んだら CPU が必ず技に出る形にするか見る
+- 本人の実機の感想（操作の分かりやすさ・ぶら下がりの笑い・強さ）
+- iOS シミュレーター Safari の通し、X の中の fit-check、力士の見た目の画像生成の案、ux-reviewer はまだ
+- ad-audit の「結果」の撮影は強制表示なので札の中身が空に写る（本番の本物の通しでは決まり手が出ている）
+
+## 次の一手
+- 本人の感想を聞いて、操作と CPU の強さを直す
