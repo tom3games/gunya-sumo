@@ -50,6 +50,8 @@ button,canvas{touch-action:manipulation}
 .tagline{margin:.7em auto 0;font:700 clamp(13px,3.7vw,16px)/1.4 var(--sans);color:var(--kinari);text-shadow:0 2px 6px rgba(0,0,0,.8);padding:0 16px}
 .t-foot{position:absolute;z-index:3;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;display:flex;flex-direction:column;gap:12px;padding:0 18px calc(var(--bot) + 18px)}
 .t-row{display:flex;gap:12px;align-items:center}
+#tAd{display:flex;justify-content:center}#tAd:empty{display:none}
+@media (orientation:landscape) and (max-height:560px){#tAd{display:none}}
 .t-row .big{flex:1}
 #bookN{position:absolute;right:-6px;top:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--sumi);color:var(--wara);font:800 11px/22px var(--sans);font-style:normal}
 #bookN:empty{display:none}
